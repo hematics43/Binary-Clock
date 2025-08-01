@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Animated Binary Clock</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #0f0;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      color: #0ff;
+      margin-bottom: 20px;
+    }
+
+    .label {
+      color: #ccc;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+
+    .binary-line {
+      font-size: 2rem;
+      margin: 6px;
+      display: flex;
+      justify-content: center;
+      gap: 0.2rem;
+      flex-wrap: wrap;
+    }
+
+    .bit {
+      transition: transform 0.3s ease-in-out, color 0.2s;
+      display: inline-block;
+      width: 1.2rem;
+    }
+
+    .bit.flip {
+      transform: translateY(-10px);
+    }
+
+    button {
+      background-color: #222;
+      border: 1px solid #0f0;
+      color: #0f0;
+      padding: 8px 16px;
+      font-size: 1rem;
+      cursor: pointer;
+      margin: 10px 5px 0;
+    }
+
+    button:hover {
+      background-color: #0f0;
+      color: #000;
+    }
+
+    .button-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🕒 Binary Clock </h1>
+
+  <div class="label">Time (<span id="hourLabel">24H</span>) - HH:MM:SS</div>
+  <div id="timeLine" class="binary-line"></div>
+
+  <div class="label">Date - YYYY-MM-DD</div>
+  <div id="dateLine" class="binary-line"></div>
+
+  <div class="button-row">
+    <button onclick="toggleHourFormat()">Switch to 12H Format</button>
+    <button onclick="toggleBinary()">Show Numbers</button>
+    <button onclick="toggleFullScreen()">Toggle Fullscreen</button>
+  </div>
+
+  <!-- 🔊 Tick Sound -->
+  <audio id="tickSound" preload="auto">
+    <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg">
+  </audio>
+
+  <script>
+    let is24Hour = true;
+    let showBinary = true;
+
+    function toBinary(value, bits) {
+      return value.toString(2).padStart(bits, '0');
+    }
+
+    function randomColor() {
+      const colors = ['#0f0', '#0ff', '#f0f', '#ff0', '#f99', '#9f9', '#99f'];
+      return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    function createBitElements(parent, valueStr) {
+      parent.innerHTML = "";
+      for (let char of valueStr) {
+        const span = document.createElement("span");
+        span.textContent = char;
+        span.classList.add("bit");
+        span.style.color = randomColor();
+        parent.appendChild(span);
+      }
+    }
+
+    function animateBits(parent, newStr) {
+      const spans = parent.querySelectorAll(".bit");
+      newStr.split("").forEach((char, i) => {
+        const span = spans[i];
+        if (!span) return;
+        if (span.textContent !== char) {
+          span.classList.add("flip");
+          setTimeout(() => {
+            span.textContent = char;
+            span.classList.remove("flip");
+            span.style.color = randomColor();
+          }, 150);
+        } else {
+          span.style.color = randomColor(); // subtle flicker
+        }
+      });
+    }
+
+    function formatBinaryTime(hour, minute, second) {
+      return toBinary(hour, 6) + ":" + toBinary(minute, 6) + ":" + toBinary(second, 6);
+    }
+
+    function formatBinaryDate(year, month, day) {
+      return toBinary(year, 16) + "-" + toBinary(month, 4) + "-" + toBinary(day, 5);
+    }
+
+    function formatDecimalTime(hour, minute, second) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(hour)}:${pad(minute)}:${pad(second)}`;
+    }
+
+    function formatDecimalDate(year, month, day) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${year}-${pad(month)}-${pad(day)}`;
+    }
+
+    function updateClock(init = false) {
+      const now = new Date();
+      let hour = now.getHours();
+      if (!is24Hour) hour = hour % 12 || 12;
+      const minute = now.getMinutes();
+      const second = now.getSeconds();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+      const day = now.getDate();
+
+      const timeStr = showBinary
+        ? formatBinaryTime(hour, minute, second)
+        : formatDecimalTime(hour, minute, second);
+
+      const dateStr = showBinary
+        ? formatBinaryDate(year, month, day)
+        : formatDecimalDate(year, month, day);
+
+      const timeLine = document.getElementById("timeLine");
+      const dateLine = document.getElementById("dateLine");
+
+      if (init) {
+        createBitElements(timeLine, timeStr);
+        createBitElements(dateLine, dateStr);
+      } else {
+        animateBits(timeLine, timeStr);
+        animateBits(dateLine, dateStr);
+      }
+
+      playTick();
+    }
+
+    function toggleHourFormat() {
+      is24Hour = !is24Hour;
+      document.getElementById("hourLabel").textContent = is24Hour ? "24H" : "12H";
+      updateClock(true);
+    }
+
+    function toggleBinary() {
+      showBinary = !showBinary;
+      document.querySelectorAll("button")[1].textContent = showBinary ? "Show Numbers" : "Show Binary";
+      updateClock(true);
+    }
+
+    function playTick() {
+      const tick = document.getElementById("tickSound");
+      tick.currentTime = 0;
+      tick.play();
+    }
+
+    function toggleFullScreen() {
+      const elem = document.documentElement;
+      if (!document.fullscreenElement) {
+        elem.requestFullscreen().catch(err => alert(err));
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    updateClock(true);
+    setInterval(() => updateClock(false), 1000);
+  </script>
+</body>
+</html>
